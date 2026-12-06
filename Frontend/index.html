@@ -158,7 +158,7 @@
     document.querySelector("#stat-total").textContent = reports.length;
     document.querySelector("#stat-menunggu").textContent = menunggu;
     document.querySelector("#stat-proses").textContent = diproses;
-    document.querySelector("#stat-selesai").textContent = selesai;
+    document.querySelector("#stat-selesai").textContent = selesai; 
 
     var urut = reports.slice();
     urut.sort(function (a, b) { return a.id < b.id ? 1 : -1; });
