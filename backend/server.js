@@ -1,29 +1,28 @@
 // =====================================================================
-// server.js - Entry Point Back-End Express + Penyaji Front-End LaporRusDi
-// Jalankan dengan: npm start
+// backend/server.js - Server Express REST API + Static Front-End Lokal
 // =====================================================================
 
 require("dotenv").config();
 var path = require("path");
 var express = require("express");
 var cors = require("cors");
-var db = require("./backend/db");
+var db = require("./db");
 
-var authRoutes = require("./backend/routes/auth");
-var reportRoutes = require("./backend/routes/reports");
-var adminRoutes = require("./backend/routes/admin");
-var technicianRoutes = require("./backend/routes/technician");
-var notificationRoutes = require("./backend/routes/notifications");
+var authRoutes = require("./routes/auth");
+var reportRoutes = require("./routes/reports");
+var adminRoutes = require("./routes/admin");
+var technicianRoutes = require("./routes/technician");
+var notificationRoutes = require("./routes/notifications");
 
 var app = express();
 var PORT = process.env.PORT || 3000;
+var rootDir = path.join(__dirname, "..");
 
 app.use(cors());
-// Batas payload 8mb agar foto bukti/perbaikan hasil kompresi dapat dikirim dalam JSON
 app.use(express.json({ limit: "8mb" }));
 
 // Endpoint pengecekan koneksi server & database PostgreSQL
-app.get("/api/health", async function (req, res) {
+app.get(["/api/health", "/health"], async function (req, res) {
   try {
     var check = await db.pool.query("SELECT current_database() AS db, NOW() AS server_time");
     res.json({
@@ -37,20 +36,27 @@ app.get("/api/health", async function (req, res) {
   }
 });
 
-// Mount seluruh route REST API di bawah /api
+// Mount seluruh route REST API di /api (dan fallback / bila dipanggil via rewrite serverless)
 app.use("/api", authRoutes);
 app.use("/api", reportRoutes);
 app.use("/api", adminRoutes);
 app.use("/api", technicianRoutes);
 app.use("/api", notificationRoutes);
 
-// Blokir akses publik ke file konfigurasi/backend sensitif
+// Blokir akses publik ke folder backend/database/env saat dijalankan lokal
 app.use(["/backend", "/database", "/.env"], function (req, res) {
   res.status(403).json({ error: "Akses ditolak." });
 });
 
-// Sajikan seluruh halaman statis Front-End (index.html, css/, js/, assets/)
-app.use(express.static(path.join(__dirname)));
+// Sajikan file statis Front-End saat dijalankan lokal (npm start)
+app.use(express.static(rootDir));
+
+// Fallback route tanpa prefiks /api khusus serverless rewrite
+app.use("/", authRoutes);
+app.use("/", reportRoutes);
+app.use("/", adminRoutes);
+app.use("/", technicianRoutes);
+app.use("/", notificationRoutes);
 
 app.use("/api/*", function (req, res) {
   res.status(404).json({ error: "Endpoint API tidak ditemukan." });
