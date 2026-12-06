@@ -17,6 +17,7 @@ var notificationRoutes = require("./routes/notifications");
 var app = express();
 var PORT = process.env.PORT || 3000;
 var rootDir = path.join(__dirname, "..");
+var publicDir = path.join(rootDir, "public");
 
 app.use(cors());
 app.use(express.json({ limit: "8mb" }));
@@ -32,11 +33,11 @@ app.get(["/api/health", "/health"], async function (req, res) {
       serverTime: check.rows[0].server_time
     });
   } catch (err) {
-    res.status(500).json({ status: "error", error: err.message });
+    res.status(500).json({ status: "error", error: err.message || err.code || String(err) });
   }
 });
 
-// Mount seluruh route REST API di /api (dan fallback / bila dipanggil via rewrite serverless)
+// Mount seluruh route REST API di /api
 app.use("/api", authRoutes);
 app.use("/api", reportRoutes);
 app.use("/api", adminRoutes);
@@ -48,8 +49,12 @@ app.use(["/backend", "/database", "/.env"], function (req, res) {
   res.status(403).json({ error: "Akses ditolak." });
 });
 
-// Sajikan file statis Front-End saat dijalankan lokal (npm start)
-app.use(express.static(rootDir));
+// Sajikan file statis Front-End dari folder public/ saat dijalankan lokal (npm start)
+app.use(express.static(publicDir));
+
+app.get("/", function (req, res) {
+  res.sendFile(path.join(publicDir, "index.html"));
+});
 
 // Fallback route tanpa prefiks /api khusus serverless rewrite
 app.use("/", authRoutes);

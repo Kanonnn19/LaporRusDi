@@ -11,10 +11,11 @@
 ## Struktur Folder Proyek
 
 ```text
-LaporRusDi-main/
-├── assets/
-│   └── favicon.svg                 # Ikon situs (SVG)
+LaporRusDi/
+├── api/
+│   └── index.js                    # Serverless entrypoint untuk Vercel
 ├── backend/
+│   ├── server.js                   # Server Express REST API + penyaji Front-End lokal
 │   ├── db.js                       # Pool koneksi PostgreSQL & serialisasi state
 │   ├── seed.js                     # Skrip otomatis pembuatan tabel & data awal (npm run seed)
 │   ├── middleware/
@@ -27,20 +28,22 @@ LaporRusDi-main/
 │       └── notifications.js        # PATCH/DELETE /api/notifications/*
 ├── database/
 │   └── schema.sql                  # DDL 12 tabel PostgreSQL, Constraint, Index, & Trigger
-├── css/
-│   ├── input.css                   # Konfigurasi sumber Tailwind CSS v4
-│   ├── tailwind.css                # Hasil kompilasi Tailwind CSS
-│   └── style.css                   # Komponen UI & tata letak responsif
-├── js/
-│   ├── data.js                     # Data fallback lokal (aktif hanya jika dibuka tanpa server)
-│   ├── common.js                   # Klien REST API (apiRequest/JWT), validasi, kompresi gambar, navbar/sidebar
-│   ├── admin-technicians.js        # Logika halaman manajemen teknisi & pembagian tugas
-│   ├── technician-dashboard.js     # Logika daftar tugas teknisi
-│   └── technician-task.js          # Logika pembaruan progres & dokumentasi teknisi
-├── server.js                       # Entry point server Express (API /api/* + penyaji Front-End)
-├── .env.example                    # Contoh konfigurasi koneksi PostgreSQL & JWT_SECRET
-├── vercel.json                     # Konfigurasi deployment Vercel
-└── *.html                          # 17 halaman antarmuka pengguna
+├── public/
+│   ├── assets/
+│   │   └── favicon.svg             # Ikon situs (SVG)
+│   ├── css/
+│   │   ├── input.css               # Konfigurasi sumber Tailwind CSS v4
+│   │   ├── tailwind.css            # Hasil kompilasi Tailwind CSS
+│   │   └── style.css               # Komponen UI & tata letak responsif
+│   ├── js/
+│   │   ├── data.js                 # Data fallback lokal (aktif hanya jika dibuka tanpa server)
+│   │   ├── common.js               # Klien REST API (apiRequest/JWT), validasi, kompresi gambar, navbar/sidebar
+│   │   ├── admin-technicians.js    # Logika halaman manajemen teknisi & pembagian tugas
+│   │   ├── technician-dashboard.js # Logika daftar tugas teknisi
+│   │   └── technician-task.js      # Logika pembaruan progres & dokumentasi teknisi
+│   └── *.html                      # 17 halaman antarmuka pengguna
+├── vercel.json                     # Konfigurasi deployment Vercel (outputDirectory: public + API rewrite)
+└── package.json
 ```
 
 ---

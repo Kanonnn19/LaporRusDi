@@ -2,12 +2,12 @@
   "name": "lapor-rusdi",
   "version": "2.0.0",
   "description": "Sistem pelaporan kerusakan fasilitas kampus (Full-Stack Express + PostgreSQL)",
-  "main": "server.js",
+  "main": "backend/server.js",
   "scripts": {
-    "start": "node server.js",
+    "start": "node backend/server.js",
     "seed": "node backend/seed.js",
-    "dev": "tailwindcss -i ./css/input.css -o ./css/tailwind.css --watch",
-    "build": "tailwindcss -i ./css/input.css -o ./css/tailwind.css --minify"
+    "dev": "tailwindcss -i ./public/css/input.css -o ./public/css/tailwind.css --watch",
+    "build": "tailwindcss -i ./public/css/input.css -o ./public/css/tailwind.css --minify"
   },
   "keywords": [
     "lapor-rusdi",

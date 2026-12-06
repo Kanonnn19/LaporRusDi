@@ -5,11 +5,22 @@
 require("dotenv").config();
 var { Pool } = require("pg");
 
-var useSsl = String(process.env.DB_SSL || "").toLowerCase() === "true" ||
-  (process.env.DATABASE_URL && process.env.DATABASE_URL.indexOf("sslmode=require") !== -1);
+var rawConnStr = process.env.DATABASE_URL || "postgresql://postgres:postgres@localhost:5432/lapor_rusdi";
+var isLocalDb = rawConnStr.indexOf("@localhost") !== -1 || rawConnStr.indexOf("@127.0.0.1") !== -1;
+var envSsl = String(process.env.DB_SSL || "").trim().toLowerCase();
+var useSsl = envSsl === "true" ||
+  (envSsl !== "false" && !isLocalDb) ||
+  rawConnStr.indexOf("sslmode=require") !== -1;
+
+// Bersihkan parameter sslmode pada URI cloud (Supabase/Neon) agar pg v8.13+ tidak menimpa rejectUnauthorized: false
+var cleanConnStr = useSsl
+  ? rawConnStr.replace(/([?&])sslmode=[^&]*(&|$)/i, function (_, p1, p2) {
+      return p2 === "&" ? p1 : "";
+    }).replace(/[?&]$/, "")
+  : rawConnStr;
 
 var pool = new Pool({
-  connectionString: process.env.DATABASE_URL || "postgresql://postgres:postgres@localhost:5432/lapor_rusdi",
+  connectionString: cleanConnStr,
   ssl: useSsl ? { rejectUnauthorized: false } : false
 });
 
