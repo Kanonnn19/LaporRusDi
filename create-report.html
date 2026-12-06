@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Buat Laporan - Lapor RusDi</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tailwind.css">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .kotak-form { max-width: 680px; border-top: 5px solid var(--blue); }
+    textarea.form-input { min-height: 120px; }
+    #hitung { text-align: right; font-size: 13px; color: #64748B; margin-top: 4px; }
+    .hint-text { font-size: 12px; color: #64748B; margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <div class="app-layout">
+    <div id="sidebar" data-active="create-report.html"></div>
+
+    <main class="app-main">
+      <div class="page-wrap">
+        <div class="page-head">
+          <div>
+            <h1 class="page-title" id="form-page-title">Buat Laporan</h1>
+            <p class="page-sub" id="form-page-sub">Isi data kerusakan fasilitas kampus dengan jelas supaya cepat ditangani.</p>
+          </div>
+        </div>
+
+        <div class="card kotak-form">
+          <form id="form-laporan" novalidate>
+            <div class="field">
+              <label class="form-label" for="judul">Judul laporan <span class="text-red-600">*</span></label>
+              <input type="text" id="judul" class="form-input" maxlength="100" placeholder="Contoh: AC ruang kelas tidak dingin">
+              <div class="form-error" id="err-judul"></div>
+            </div>
+
+            <div class="grid-2 field">
+              <div>
+                <label class="form-label" for="kategori">Kategori kerusakan <span class="text-red-600">*</span></label>
+                <select id="kategori" class="form-input">
+                  <option value="">Pilih kategori</option>
+                </select>
+                <div class="form-error" id="err-kategori"></div>
+              </div>
+
+              <div>
+                <label class="form-label" for="prioritas">Usulan prioritas (opsional)</label>
+                <select id="prioritas" class="form-input">
+                  <option value="">Biarkan Admin menentukan</option>
+                  <option value="Rendah">Rendah</option>
+                  <option value="Sedang">Sedang</option>
+                  <option value="Tinggi">Tinggi</option>
+                  <option value="Darurat">Darurat</option>
+                </select>
+                <p class="hint-text">Prioritas akhir diverifikasi oleh Admin Sarpras.</p>
+              </div>
+            </div>
+
+            <div class="grid-2 field">
+              <div>
+                <label class="form-label" for="lokasi">Area / gedung kampus <span class="text-red-600">*</span></label>
+                <select id="lokasi" class="form-input">
+                  <option value="">Pilih lokasi kampus</option>
+                </select>
+                <div class="form-error" id="err-lokasi"></div>
+              </div>
+
+              <div>
+                <label class="form-label" for="detail-lokasi">Detail ruang / patokan (opsional)</label>
+                <input type="text" id="detail-lokasi" class="form-input" maxlength="60" placeholder="Contoh: Ruang Lab 3 / dekat tangga">
+              </div>
+            </div>
+
+            <div class="field">
+              <label class="form-label" for="deskripsi">Deskripsi kerusakan <span class="text-red-600">*</span></label>
+              <textarea id="deskripsi" class="form-input" maxlength="500" placeholder="Jelaskan kondisi kerusakan secara rinci..."></textarea>
+              <div class="flex justify-between items-start">
+                <div class="form-error" id="err-deskripsi" style="flex:1"></div>
+                <div id="hitung">0 / 500</div>
+              </div>
+            </div>
+
+            <div class="field">
+              <label class="form-label" for="foto-bukti">Foto bukti kerusakan (opsional)</label>
+              <input type="file" id="foto-bukti" class="form-input" accept="image/*">
+              <p class="hint-text">Format JPG, PNG, atau WEBP. Gambar otomatis dikompresi agar hemat penyimpanan.</p>
+              <div id="preview-wrap" class="photo-preview-box is-hidden">
+                <img id="preview-img" src="" alt="Pratinjau foto bukti">
+                <button type="button" id="btn-hapus-foto" class="btn btn-light btn-sm" style="margin-top:8px">Hapus foto</button>
+              </div>
+            </div>
+
+            <div class="row-actions" style="margin-top:20px">
+              <button type="submit" id="btn-submit" class="btn btn-primary">Kirim Laporan</button>
+              <a href="user-dashboard.html" class="btn btn-light">Batal</a>
+            </div>
+          </form>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    var editId = getQueryParam("edit");
+    var laporanEdit = null;
+    var fotoDataUrl = "";
+
+    function setError(id, pesan) {
+      var el = document.getElementById("err-" + id);
+      var input = document.getElementById(id);
+      if (el) { el.textContent = pesan; }
+      if (input) { input.classList.toggle("error", pesan !== ""); }
+    }
+
+    function tampilkanPreview(src) {
+      var wrap = document.getElementById("preview-wrap");
+      var img = document.getElementById("preview-img");
+      if (src) {
+        img.src = src;
+        wrap.classList.remove("is-hidden");
+      } else {
+        img.src = "";
+        wrap.classList.add("is-hidden");
+      }
+    }
+
+    onAppReady(function () {
+      var user = requireRole("pelapor");
+      if (user === null) { return; }
+
+      var daftarKategori = getData(KEYS.categories);
+      if (daftarKategori.length === 0 && typeof buatDataDemo === "function") {
+        daftarKategori = buatDataDemo().categories;
+      }
+      var pilihKategori = document.getElementById("kategori");
+      for (var a = 0; a < daftarKategori.length; a++) {
+        var opsiKategori = document.createElement("option");
+        opsiKategori.value = daftarKategori[a];
+        opsiKategori.textContent = daftarKategori[a];
+        pilihKategori.appendChild(opsiKategori);
+      }
+
+      var daftarLokasi = getData(storageKey("locations"));
+      if (daftarLokasi.length === 0) { daftarLokasi = DEFAULT_LOCATIONS; }
+      var pilihLokasi = document.getElementById("lokasi");
+      for (var b = 0; b < daftarLokasi.length; b++) {
+        var opsiLokasi = document.createElement("option");
+        opsiLokasi.value = daftarLokasi[b];
+        opsiLokasi.textContent = daftarLokasi[b];
+        pilihLokasi.appendChild(opsiLokasi);
+      }
+
+      if (editId) {
+        var kandidat = getReportById(editId);
+        if (!kandidat || String(kandidat.userId) !== String(user.id)) {
+          setFlashToast("Laporan tidak ditemukan atau bukan milikmu.", "error");
+          window.location.href = "user-dashboard.html";
+          return;
+        } else if (kandidat.status !== "Menunggu") {
+          setFlashToast("Laporan yang sudah diproses tidak dapat diedit lagi.", "info");
+          window.location.href = "report-detail.html?id=" + encodeURIComponent(kandidat.id);
+          return;
+        } else {
+          laporanEdit = kandidat;
+          document.title = "Edit Laporan " + kandidat.id + " - Lapor RusDi";
+          document.getElementById("form-page-title").textContent = "Edit Laporan " + kandidat.id;
+          document.getElementById("form-page-sub").textContent = "Perbarui informasi laporan selama masih menunggu verifikasi Admin.";
+          document.getElementById("btn-submit").textContent = "Simpan Perubahan";
+
+          document.getElementById("judul").value = kandidat.title || "";
+          if (kandidat.category && daftarKategori.indexOf(kandidat.category) === -1) {
+            var optKatTambahan = document.createElement("option");
+            optKatTambahan.value = kandidat.category;
+            optKatTambahan.textContent = kandidat.category;
+            pilihKategori.appendChild(optKatTambahan);
+          }
+          pilihKategori.value = kandidat.category || "";
+          document.getElementById("prioritas").value = kandidat.priority || "";
+
+          var lokMentah = kandidat.location || "";
+          var lokUtama = lokMentah;
+          var lokDetail = "";
+          if (daftarLokasi.indexOf(lokMentah) === -1) {
+            var pemisah = lokMentah.lastIndexOf(" — ");
+            if (pemisah >= 0 && daftarLokasi.indexOf(lokMentah.slice(0, pemisah)) !== -1) {
+              lokUtama = lokMentah.slice(0, pemisah);
+              lokDetail = lokMentah.slice(pemisah + 3);
+            } else if (lokMentah) {
+              var optLokTambahan = document.createElement("option");
+              optLokTambahan.value = lokMentah;
+              optLokTambahan.textContent = lokMentah;
+              pilihLokasi.appendChild(optLokTambahan);
+            }
+          }
+          pilihLokasi.value = lokUtama;
+          document.getElementById("detail-lokasi").value = lokDetail;
+
+          document.getElementById("deskripsi").value = kandidat.description || "";
+          document.getElementById("hitung").textContent = (kandidat.description || "").length + " / 500";
+
+          if (kandidat.reportPhoto) {
+            fotoDataUrl = kandidat.reportPhoto;
+            tampilkanPreview(fotoDataUrl);
+          }
+        }
+      }
+
+      document.getElementById("deskripsi").addEventListener("input", function () {
+        document.getElementById("hitung").textContent = this.value.length + " / 500";
+      });
+
+      document.getElementById("foto-bukti").addEventListener("change", function () {
+        var file = this.files && this.files[0];
+        if (!file) { return; }
+        var inputEl = this;
+        compressImageFile(file, function (hasil, galat) {
+          if (galat) {
+            showToast(galat, "error");
+            inputEl.value = "";
+            return;
+          }
+          fotoDataUrl = hasil;
+          tampilkanPreview(fotoDataUrl);
+        });
+      });
+
+      document.getElementById("btn-hapus-foto").addEventListener("click", function () {
+        fotoDataUrl = "";
+        document.getElementById("foto-bukti").value = "";
+        tampilkanPreview("");
+      });
+
+      document.getElementById("form-laporan").addEventListener("submit", async function (e) {
+        e.preventDefault();
+        setError("judul", "");
+        setError("kategori", "");
+        setError("lokasi", "");
+        setError("deskripsi", "");
+
+        var judul = document.getElementById("judul").value.trim();
+        var kategori = document.getElementById("kategori").value;
+        var prioritas = document.getElementById("prioritas").value;
+        var lokasiUtama = document.getElementById("lokasi").value.trim();
+        var detailLokasi = document.getElementById("detail-lokasi").value.trim();
+        var deskripsi = document.getElementById("deskripsi").value.trim();
+
+        var valid = true;
+        if (judul === "") { setError("judul", "Judul laporan harus diisi."); valid = false; }
+        if (kategori === "") { setError("kategori", "Pilih kategori kerusakan."); valid = false; }
+        if (lokasiUtama === "") { setError("lokasi", "Pilih area atau gedung kampus."); valid = false; }
+        if (deskripsi === "") { setError("deskripsi", "Deskripsi kerusakan harus diisi."); valid = false; }
+        if (!valid) { return; }
+
+        var lokasiLengkap = detailLokasi !== "" ? (lokasiUtama + " — " + detailLokasi) : lokasiUtama;
+
+        if (IS_API_MODE) {
+          try {
+            if (laporanEdit !== null) {
+              await apiRequest("/reports/" + encodeURIComponent(laporanEdit.id), {
+                method: "PUT",
+                body: {
+                  title: judul,
+                  category: kategori,
+                  location: lokasiLengkap,
+                  description: deskripsi,
+                  priority: prioritas,
+                  reportPhoto: fotoDataUrl
+                }
+              });
+              setFlashToast("Laporan " + laporanEdit.id + " berhasil diperbarui.", "success");
+              window.location.href = "report-detail.html?id=" + encodeURIComponent(laporanEdit.id);
+            } else {
+              var created = await apiRequest("/reports", {
+                method: "POST",
+                body: {
+                  title: judul,
+                  category: kategori,
+                  location: lokasiLengkap,
+                  description: deskripsi,
+                  priority: prioritas,
+                  reportPhoto: fotoDataUrl
+                }
+              });
+              setFlashToast("Laporan " + created.id + " berhasil dikirim!", "success");
+              window.location.href = "user-dashboard.html";
+            }
+          } catch (err) {
+            showToast(err.message, "error");
+          }
+          return;
+        }
+
+        if (laporanEdit !== null) {
+          var updated = updateReport(laporanEdit.id, {
+            title: judul,
+            category: kategori,
+            location: lokasiLengkap,
+            description: deskripsi,
+            priority: prioritas,
+            reportPhoto: fotoDataUrl
+          });
+          if (!updated) { return; }
+          addStatusHistory(laporanEdit.id, "Menunggu", "Detail laporan diperbarui oleh pelapor.", user.id);
+          setFlashToast("Laporan " + laporanEdit.id + " berhasil diperbarui.", "success");
+          window.location.href = "report-detail.html?id=" + encodeURIComponent(laporanEdit.id);
+          return;
+        }
+
+        var laporanBaru = {
+          id: generateReportId(),
+          title: judul,
+          category: kategori,
+          location: lokasiLengkap,
+          description: deskripsi,
+          priority: prioritas,
+          userId: user.id,
+          reporterName: user.name,
+          status: "Menunggu",
+          date: getNowTimestamp(),
+          scheduledDate: null,
+          completedDate: null,
+          technicianId: null,
+          adminNote: "",
+          repairNote: "",
+          reportPhoto: fotoDataUrl,
+          beforePhoto: "",
+          afterPhoto: ""
+        };
+
+        var semua = getData(KEYS.reports);
+        semua.push(laporanBaru);
+        if (!saveData(KEYS.reports, semua)) { return; }
+
+        addStatusHistory(laporanBaru.id, "Menunggu", "Laporan dikirim oleh pelapor.", user.id);
+        notifyRole("admin", "Laporan baru masuk", user.name + " mengirim laporan: " + judul + ".", laporanBaru.id);
+
+        setFlashToast("Laporan " + laporanBaru.id + " berhasil dikirim!", "success");
+        window.location.href = "user-dashboard.html";
+      });
+    });
+  </script>
+</body>
+</html>

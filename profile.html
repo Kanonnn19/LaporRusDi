@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tailwind.css">
+  <link rel="stylesheet" href="css/style.css">
+  <title>Profil - LaporRusDi</title>
+</head>
+<body>
+  <div class="app-layout">
+    <div id="sidebar" data-active="profile.html"></div>
+
+    <main class="app-main">
+      <div class="page-wrap" style="max-width:760px">
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">Profil Saya</h1>
+            <p class="page-sub">Kelola informasi akun dan keamanan password LaporRusDi kamu.</p>
+          </div>
+        </div>
+
+        <div class="stack">
+          <form id="profile-form" class="card" novalidate>
+            <h2 class="section-title">Informasi Akun</h2>
+
+            <div class="field">
+              <label class="form-label" for="name">Nama lengkap</label>
+              <input id="name" class="form-input" placeholder="Nama lengkap" autocomplete="name">
+              <div class="form-error" id="err-name"></div>
+            </div>
+
+            <div class="grid-2 field">
+              <div>
+                <label class="form-label" for="email">Email</label>
+                <input id="email" type="email" class="form-input" placeholder="nama@kampus.ac.id" autocomplete="email">
+                <div class="form-error" id="err-email"></div>
+              </div>
+
+              <div>
+                <label class="form-label" for="phone">Nomor telepon</label>
+                <input id="phone" type="tel" class="form-input" placeholder="08xxxxxxxxxx" autocomplete="tel">
+                <div class="form-error" id="err-phone"></div>
+              </div>
+            </div>
+
+            <div id="wrap-specialization" class="field is-hidden">
+              <label class="form-label" for="specialization">Bidang spesialisasi teknisi</label>
+              <input id="specialization" class="form-input" placeholder="Contoh: Kelistrikan & AC">
+              <div class="form-error" id="err-specialization"></div>
+            </div>
+
+            <div class="field">
+              <label class="form-label" for="role">Peran akun</label>
+              <input id="role" class="form-input" disabled style="background:#F1F5F9;color:#64748B">
+            </div>
+
+            <button type="submit" class="btn btn-primary">Simpan Perubahan Profil</button>
+          </form>
+
+          <form id="password-form" class="card" novalidate>
+            <h2 class="section-title">Ubah Password</h2>
+
+            <div class="field">
+              <label class="form-label" for="old-password">Password saat ini</label>
+              <input id="old-password" type="password" class="form-input" placeholder="Masukkan password saat ini" autocomplete="current-password">
+              <div class="form-error" id="err-old-password"></div>
+            </div>
+
+            <div class="grid-2 field">
+              <div>
+                <label class="form-label" for="new-password">Password baru</label>
+                <input id="new-password" type="password" class="form-input" placeholder="Minimal 6 karakter" autocomplete="new-password">
+                <div class="form-error" id="err-new-password"></div>
+              </div>
+
+              <div>
+                <label class="form-label" for="confirm-password">Ulangi password baru</label>
+                <input id="confirm-password" type="password" class="form-input" placeholder="Ulangi password baru" autocomplete="new-password">
+                <div class="form-error" id="err-confirm-password"></div>
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary">Perbarui Password</button>
+          </form>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    function setError(id, msg) {
+      var errEl = document.getElementById("err-" + id);
+      var inputEl = document.getElementById(id);
+      if (errEl) { errEl.textContent = msg; }
+      if (inputEl) { inputEl.classList.toggle("error", msg !== ""); }
+    }
+
+    onAppReady(function () {
+      var user = requireLogin();
+      if (user === null) { return; }
+
+      var labelPeran = { pelapor: "Pelapor", admin: "Admin Sarpras", teknisi: "Teknisi" };
+      document.getElementById("name").value = user.name || "";
+      document.getElementById("email").value = user.email || "";
+      document.getElementById("phone").value = user.phone || "";
+      document.getElementById("role").value = labelPeran[user.role] || user.role || "";
+
+      if (user.role === "teknisi") {
+        document.getElementById("wrap-specialization").classList.remove("is-hidden");
+        document.getElementById("specialization").value = user.specialization || "";
+      }
+
+      document.getElementById("profile-form").addEventListener("submit", async function (e) {
+        e.preventDefault();
+        setError("name", "");
+        setError("email", "");
+        setError("phone", "");
+        setError("specialization", "");
+
+        var current = getCurrentUser();
+        if (!current) { window.location.href = "login.html"; return; }
+
+        var name = document.getElementById("name").value.trim();
+        var email = document.getElementById("email").value.trim();
+        var phone = document.getElementById("phone").value.trim();
+        var spec = document.getElementById("specialization").value.trim();
+
+        var valid = true;
+        if (name === "") { setError("name", "Nama lengkap wajib diisi."); valid = false; }
+        if (email === "") { setError("email", "Email wajib diisi."); valid = false; }
+        else if (!isValidEmail(email)) { setError("email", "Format email tidak valid."); valid = false; }
+        if (!isValidPhone(phone)) { setError("phone", "Nomor telepon harus 8–15 digit angka."); valid = false; }
+        if (current.role === "teknisi" && spec === "") {
+          setError("specialization", "Spesialisasi teknisi wajib diisi.");
+          valid = false;
+        }
+        if (!valid) { return; }
+
+        if (IS_API_MODE) {
+          try {
+            await apiRequest("/profile", {
+              method: "PUT",
+              body: { name: name, email: email, phone: phone, specialization: spec }
+            });
+            await refreshBootstrap();
+            renderSidebar();
+            showToast("Profil berhasil diperbarui.", "success");
+          } catch (err) {
+            showToast(err.message, "error");
+          }
+          return;
+        }
+
+        var users = getData(KEYS.users);
+        var emailExists = users.some(function (u) {
+          return u.id !== current.id && (u.email || "").toLowerCase() === email.toLowerCase();
+        });
+        if (emailExists) {
+          setError("email", "Email sudah digunakan oleh akun lain.");
+          return;
+        }
+
+        var index = -1;
+        for (var i = 0; i < users.length; i++) {
+          if (users[i].id === current.id) { index = i; break; }
+        }
+        if (index === -1) {
+          showToast("Data pengguna tidak ditemukan.", "error");
+          return;
+        }
+
+        users[index].name = name;
+        users[index].email = email;
+        users[index].phone = phone;
+        if (current.role === "teknisi") {
+          users[index].specialization = spec;
+        }
+
+        if (!saveData(KEYS.users, users)) { return; }
+        syncUserDisplayName(current.id, name);
+        renderSidebar();
+        showToast("Profil berhasil diperbarui.", "success");
+      });
+
+      document.getElementById("password-form").addEventListener("submit", async function (e) {
+        e.preventDefault();
+        setError("old-password", "");
+        setError("new-password", "");
+        setError("confirm-password", "");
+
+        var current = getCurrentUser();
+        if (!current) { window.location.href = "login.html"; return; }
+
+        var oldPass = document.getElementById("old-password").value;
+        var newPass = document.getElementById("new-password").value;
+        var confPass = document.getElementById("confirm-password").value;
+
+        var valid = true;
+        if (oldPass === "") { setError("old-password", "Masukkan password saat ini."); valid = false; }
+        if (newPass.length < 6) { setError("new-password", "Password baru minimal 6 karakter."); valid = false; }
+        else if (newPass === oldPass) { setError("new-password", "Password baru harus berbeda dari password lama."); valid = false; }
+        if (confPass !== newPass) { setError("confirm-password", "Konfirmasi password baru tidak sama."); valid = false; }
+        if (!valid) { return; }
+
+        if (IS_API_MODE) {
+          try {
+            await apiRequest("/profile/password", {
+              method: "PUT",
+              body: { oldPassword: oldPass, newPassword: newPass }
+            });
+            document.getElementById("password-form").reset();
+            showToast("Password berhasil diperbarui.", "success");
+          } catch (err) {
+            setError("old-password", err.message);
+          }
+          return;
+        }
+
+        if (oldPass !== current.password) {
+          setError("old-password", "Password saat ini tidak sesuai.");
+          return;
+        }
+        var users = getData(KEYS.users);
+        for (var i = 0; i < users.length; i++) {
+          if (users[i].id === current.id) { users[i].password = newPass; break; }
+        }
+        if (!saveData(KEYS.users, users)) { return; }
+        document.getElementById("password-form").reset();
+        showToast("Password berhasil diperbarui.", "success");
+      });
+    });
+  </script>
+</body>
+</html>

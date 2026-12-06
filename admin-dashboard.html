@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tailwind.css">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <title>Dashboard Admin - LaporRusDi</title>
+  <style>
+    .grid-stat { display: grid; grid-template-columns: repeat(1, 1fr); gap: 16px; }
+    .grid-two { display: grid; grid-template-columns: 1fr; gap: 24px; }
+    @media (min-width: 640px) { .grid-stat { grid-template-columns: repeat(2, 1fr); } }
+    @media (min-width: 1100px) { .grid-stat { grid-template-columns: repeat(4, 1fr); } }
+    @media (min-width: 1024px) { .grid-two { grid-template-columns: 3fr 2fr; } }
+    .stat-num { font-size: 32px; font-weight: 800; color: #151E32; line-height: 1.1; }
+    .stat-icon-box { width: 44px; height: 44px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .bar-track { height: 10px; background: #E2E8F0; border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 10px; border-radius: 999px; background: #3B82F6; }
+  </style>
+</head>
+<body>
+  <div class="app-layout">
+    <div id="sidebar" data-active="admin-dashboard.html"></div>
+
+    <main class="app-main">
+      <div class="page-wrap">
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">Dashboard Admin</h1>
+            <p class="page-sub">Ringkasan seluruh laporan kerusakan fasilitas kampus.</p>
+          </div>
+          <a href="admin-reports.html" class="btn btn-primary">Kelola Laporan</a>
+        </div>
+
+        <section class="grid-stat">
+          <a href="admin-reports.html" class="card flex items-center gap-4">
+            <div class="stat-icon-box" style="background:#DBEAFE"><i data-lucide="clipboard-list" class="icon-blue"></i></div>
+            <div><p class="text-slate-500 text-sm">Total Laporan</p><p class="stat-num" id="stat-total">0</p></div>
+          </a>
+          <a href="admin-reports.html?status=Menunggu" class="card flex items-center gap-4">
+            <div class="stat-icon-box" style="background:#FEF3C7"><i data-lucide="clock" class="icon-yellow"></i></div>
+            <div><p class="text-slate-500 text-sm">Perlu Verifikasi</p><p class="stat-num" id="stat-menunggu">0</p></div>
+          </a>
+          <a href="admin-reports.html?status=aktif" class="card flex items-center gap-4">
+            <div class="stat-icon-box" style="background:#DBEAFE"><i data-lucide="wrench" class="icon-blue"></i></div>
+            <div><p class="text-slate-500 text-sm">Sedang Diproses</p><p class="stat-num" id="stat-proses">0</p></div>
+          </a>
+          <a href="admin-reports.html?status=Selesai" class="card flex items-center gap-4">
+            <div class="stat-icon-box" style="background:#DCFCE7"><i data-lucide="check-circle" class="icon-green"></i></div>
+            <div><p class="text-slate-500 text-sm">Selesai</p><p class="stat-num" id="stat-selesai">0</p></div>
+          </a>
+        </section>
+
+        <section class="grid-two" style="margin-top:24px">
+          <div class="card">
+            <div class="flex justify-between items-center mb-4">
+              <h2 class="text-xl font-bold text-[#151E32]">Laporan Terbaru</h2>
+              <a href="admin-reports.html" class="link-blue text-sm">Lihat semua</a>
+            </div>
+            <div class="tbl-wrap">
+              <table class="tbl">
+                <thead>
+                  <tr><th>ID</th><th>Judul</th><th>Lokasi</th><th>Prioritas</th><th>Status</th></tr>
+                </thead>
+                <tbody id="recent-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="stack">
+            <div class="card">
+              <h2 class="text-xl font-bold text-[#151E32] mb-1">Perlu Tindakan</h2>
+              <p class="text-slate-500 text-sm mb-4">Laporan menunggu verifikasi, urut dari yang paling mendesak.</p>
+              <ul id="action-list" class="space-y-3"></ul>
+            </div>
+
+            <div class="card">
+              <h2 class="text-xl font-bold text-[#151E32] mb-4">Laporan per Kategori</h2>
+              <div id="category-chart" class="space-y-4"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Seksi Analitik PostgreSQL (tampil otomatis saat terhubung ke Back-End PostgreSQL) -->
+        <section id="sql-analytics-section" class="stack is-hidden" style="margin-top:24px">
+          <div class="kpi-grid">
+            <div class="card"><p class="kpi-label">Tingkat Penyelesaian Valid</p><p class="kpi-value" id="an-persen-selesai">0%</p></div>
+            <div class="card"><p class="kpi-label">Rata-rata Penyelesaian</p><p class="kpi-value" id="an-rata-hari">0 hari</p></div>
+            <div class="card"><p class="kpi-label">Mendesak &gt; 2 Hari Menunggu</p><p class="kpi-value text-red-600" id="an-darurat-tunda">0</p></div>
+            <div class="card"><p class="kpi-label">Melewati Jadwal Kerja</p><p class="kpi-value text-amber-700" id="an-lewat-jadwal">0</p></div>
+          </div>
+
+          <div class="grid-two">
+            <div class="card">
+              <h2 class="text-xl font-bold text-[#151E32] mb-4">Kinerja Tim Teknisi (Query SQL)</h2>
+              <div class="tbl-wrap">
+                <table class="tbl">
+                  <thead>
+                    <tr><th>Teknisi</th><th>Total Tugas</th><th>Selesai</th><th>Berjalan</th><th>Rata-rata Hari</th></tr>
+                  </thead>
+                  <tbody id="an-teknisi-body"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <h2 class="text-xl font-bold text-[#151E32] mb-4">Beban Kerusakan per Gedung</h2>
+              <div class="tbl-wrap">
+                <table class="tbl">
+                  <thead>
+                    <tr><th>Gedung</th><th>Total</th><th>Mendesak</th><th>Belum Selesai</th></tr>
+                  </thead>
+                  <tbody id="an-gedung-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    onAppReady(async function () {
+      var user = requireRole("admin");
+      if (user === null) { return; }
+
+      var reports = getData(KEYS.reports);
+
+      var menunggu = 0, diproses = 0, selesai = 0;
+      for (var i = 0; i < reports.length; i++) {
+        if (reports[i].status === "Menunggu") { menunggu++; }
+        if (reports[i].status === "Diproses" || reports[i].status === "Diverifikasi") { diproses++; }
+        if (reports[i].status === "Selesai") { selesai++; }
+      }
+      document.querySelector("#stat-total").textContent = reports.length;
+      document.querySelector("#stat-menunggu").textContent = menunggu;
+      document.querySelector("#stat-proses").textContent = diproses;
+      document.querySelector("#stat-selesai").textContent = selesai;
+
+      var urut = reports.slice().sort(compareReportNewest);
+      var html = "";
+      for (var j = 0; j < urut.length && j < 6; j++) {
+        var r = urut[j];
+        html += '<tr>' +
+          '<td><a href="admin-reports.html?id=' + encodeURIComponent(r.id) + '" class="link-blue">' + escapeHtml(r.id) + '</a></td>' +
+          '<td class="font-semibold">' + escapeHtml(r.title || "-") + '</td>' +
+          '<td class="text-slate-500">' + escapeHtml(getReportLocation(r)) + '</td>' +
+          '<td>' + priorityBadge(r.priority) + '</td>' +
+          '<td>' + statusBadge(r.status) + '</td></tr>';
+      }
+      if (html === "") {
+        html = '<tr><td colspan="5"><div class="empty-state">Belum ada laporan masuk.</div></td></tr>';
+      }
+      document.querySelector("#recent-body").innerHTML = html;
+
+      var bobot = { "Darurat": 4, "Tinggi": 3, "Sedang": 2, "Rendah": 1 };
+      var antre = [];
+      for (var a = 0; a < reports.length; a++) {
+        if (reports[a].status === "Menunggu") { antre.push(reports[a]); }
+      }
+      antre.sort(function (x, y) {
+        var selisih = (bobot[y.priority] || 0) - (bobot[x.priority] || 0);
+        if (selisih !== 0) { return selisih; }
+        return reportNumber(x.id) - reportNumber(y.id);
+      });
+      var html2 = "";
+      for (var b = 0; b < antre.length && b < 5; b++) {
+        var q = antre[b];
+        html2 += '<li class="border rounded-lg p-3 flex justify-between items-center gap-3">' +
+          '<div style="min-width:0"><p class="font-semibold text-sm">' + escapeHtml(q.title || "-") + '</p>' +
+          '<p class="text-slate-500 text-xs mt-1">' + escapeHtml(q.id) + ' &middot; ' + formatDate(q.date) + (q.priority ? ' &middot; ' + escapeHtml(q.priority) : '') + '</p></div>' +
+          '<a href="admin-reports.html?id=' + encodeURIComponent(q.id) + '" class="btn btn-primary btn-sm" style="padding:6px 14px;font-size:13px">Tinjau</a></li>';
+      }
+      if (html2 === "") {
+        html2 = '<li class="empty-state" style="padding:16px">Tidak ada laporan yang menunggu. Kerja bagus!</li>';
+      }
+      document.querySelector("#action-list").innerHTML = html2;
+
+      var categories = getData(KEYS.categories);
+      var hitung = {};
+      for (var c = 0; c < categories.length; c++) { hitung[categories[c]] = 0; }
+      for (var d = 0; d < reports.length; d++) {
+        var kat = reports[d].category || "Lainnya";
+        hitung[kat] = (hitung[kat] || 0) + 1;
+      }
+      var terbanyak = 1;
+      for (var nama in hitung) {
+        if (Object.prototype.hasOwnProperty.call(hitung, nama) && hitung[nama] > terbanyak) {
+          terbanyak = hitung[nama];
+        }
+      }
+      var html3 = "";
+      for (var nama2 in hitung) {
+        if (!Object.prototype.hasOwnProperty.call(hitung, nama2)) { continue; }
+        var persen = Math.round((hitung[nama2] / terbanyak) * 100);
+        html3 += '<div><div class="flex justify-between text-sm mb-1"><span class="font-semibold">' + escapeHtml(nama2) +
+          '</span><span class="text-slate-500">' + hitung[nama2] + '</span></div>' +
+          '<div class="bar-track"><div class="bar-fill" style="width:' + persen + '%"></div></div></div>';
+      }
+      if (html3 === "") { html3 = '<div class="empty-state" style="padding:16px">Belum ada data kategori.</div>'; }
+      document.querySelector("#category-chart").innerHTML = html3;
+
+      if (window.lucide) { lucide.createIcons(); }
+
+      if (IS_API_MODE) {
+        try {
+          var an = await apiRequest("/admin/analytics");
+          document.getElementById("sql-analytics-section").classList.remove("is-hidden");
+          document.getElementById("an-persen-selesai").textContent = (an.tingkatPenyelesaian.persen_selesai || 0) + "%";
+          document.getElementById("an-rata-hari").textContent = (an.waktuPenyelesaian.rata_rata_hari || 0) + " hari";
+          document.getElementById("an-darurat-tunda").textContent = an.daruratTertunda.length + " laporan";
+          document.getElementById("an-lewat-jadwal").textContent = an.terlambatJadwal.length + " tugas";
+
+          document.getElementById("an-teknisi-body").innerHTML = an.kinerjaTeknisi.map(function (t) {
+            return "<tr><td class='font-semibold'>" + escapeHtml(t.teknisi) + "</td><td>" + t.total_tugas +
+              "</td><td>" + t.selesai + "</td><td>" + t.sedang_berjalan + "</td><td>" +
+              (t.rata_hari_pengerjaan !== null ? t.rata_hari_pengerjaan + " hari" : "-") + "</td></tr>";
+          }).join("") || "<tr><td colspan='5' class='empty-state'>Belum ada penugasan.</td></tr>";
+
+          document.getElementById("an-gedung-body").innerHTML = an.bebanGedung.map(function (g) {
+            return "<tr><td class='font-semibold'>" + escapeHtml(g.gedung) + "</td><td>" + g.total_laporan +
+              "</td><td>" + g.tinggi_darurat + "</td><td>" + g.belum_selesai + "</td></tr>";
+          }).join("") || "<tr><td colspan='4' class='empty-state'>Belum ada data gedung.</td></tr>";
+        } catch (err) {
+          console.error(err);
+        }
+      }
+    });
+  </script>
+</body>
+</html>

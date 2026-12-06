@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tailwind.css">
+  <link rel="stylesheet" href="css/style.css">
+  <title>Bantuan - LaporRusDi</title>
+</head>
+<body class="bg-[#F8FAFC] text-slate-800">
+  <!-- Mode Publik (pengunjung belum login) -->
+  <div id="guest-shell" class="is-hidden">
+    <div id="navbar" data-active="bantuan"></div>
+    <main class="max-w-6xl mx-auto px-6 py-12" id="guest-main"></main>
+    <div id="footer"></div>
+  </div>
+
+  <!-- Mode Akun Masuk (tetap menampilkan Sidebar sesuai peran) -->
+  <div id="auth-shell" class="app-layout is-hidden">
+    <div id="sidebar" data-active="help.html"></div>
+    <main class="app-main">
+      <div class="page-wrap" id="auth-main"></div>
+    </main>
+  </div>
+
+  <template id="help-template">
+    <h1 class="text-3xl font-extrabold text-[#151E32]">Pusat Bantuan</h1>
+    <p class="text-slate-500 mt-2 mb-8">Panduan menggunakan sistem pelaporan kerusakan fasilitas kampus LaporRusDi.</p>
+
+    <div class="grid md:grid-cols-2 gap-5">
+      <section class="card">
+        <h2 class="text-xl font-bold mb-3">Bagaimana cara melapor?</h2>
+        <ol class="list-decimal pl-5 space-y-2 text-slate-600">
+          <li>Masuk ke akun Pelapor LaporRusDi (atau daftar akun baru).</li>
+          <li>Pilih menu <strong>Buat Laporan</strong>.</li>
+          <li>Isi judul, kategori, lokasi gedung/ruang, deskripsi, dan lampirkan foto bukti bila ada.</li>
+          <li>Usulkan tingkat prioritas (opsional — Admin Sarpras akan memverifikasi).</li>
+          <li>Kirim laporan dan pantau progres perbaikannya.</li>
+        </ol>
+        <a href="create-report.html" class="btn btn-primary mt-5 help-cta-report">Buat Laporan</a>
+      </section>
+
+      <section class="card">
+        <h2 class="text-xl font-bold mb-3">Bagaimana memantau status laporan?</h2>
+        <p class="text-slate-600">
+          Buka halaman <strong>Daftar Laporan</strong> atau <strong>Dashboard</strong> untuk melihat tahapan penanganan:
+          <strong>Menunggu</strong>, <strong>Diverifikasi</strong>, <strong>Diproses</strong>, <strong>Selesai</strong>, atau <strong>Ditolak</strong> beserta jadwal dan dokumentasi foto perbaikan.
+        </p>
+        <a href="reports.html" class="btn btn-primary mt-5">Lihat Daftar Laporan</a>
+      </section>
+
+      <section class="card">
+        <h2 class="text-xl font-bold mb-3">Mengelola profil &amp; password</h2>
+        <p class="text-slate-600">
+          Buka halaman <strong>Profil</strong> untuk memperbarui nama lengkap, email, nomor telepon, spesialisasi (khusus Teknisi), serta mengganti password akun.
+        </p>
+        <a href="profile.html" class="btn btn-primary mt-5">Buka Profil</a>
+      </section>
+
+      <section class="card">
+        <h2 class="text-xl font-bold mb-3">Penyimpanan data prototipe</h2>
+        <p class="text-slate-600">
+          Versi aplikasi ini menggunakan <code>LocalStorage</code> browser sebagai simulasi frontend. Data tersimpan lokal pada browser perangkat ini dan dapat dikembalikan ke kondisi awal melalui tombol <strong>Reset data demo</strong> di bagian bawah beranda.
+        </p>
+      </section>
+    </div>
+  </template>
+
+  <script src="js/data.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    onAppReady(function () {
+      var currentUser = getCurrentUser();
+      var tpl = document.getElementById("help-template").innerHTML;
+
+      if (currentUser !== null) {
+        document.getElementById("guest-shell").remove();
+        var authShell = document.getElementById("auth-shell");
+        authShell.classList.remove("is-hidden");
+        document.getElementById("auth-main").innerHTML = tpl;
+        renderSidebar();
+        if (currentUser.role !== "pelapor") {
+          var btnRep = authShell.querySelector(".help-cta-report");
+          if (btnRep) {
+            btnRep.href = getDashboardPage(currentUser.role);
+            btnRep.textContent = "Buka Dashboard";
+          }
+        }
+      } else {
+        document.getElementById("auth-shell").remove();
+        var guestShell = document.getElementById("guest-shell");
+        guestShell.classList.remove("is-hidden");
+        document.getElementById("guest-main").innerHTML = tpl;
+        renderNavbar();
+        renderFooter();
+      }
+    });
+  </script>
+</body>
+</html>

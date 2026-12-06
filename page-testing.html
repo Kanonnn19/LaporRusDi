@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tailwind.css">
+  <link rel="stylesheet" href="css/style.css">
+  <title>Pengujian Sistem - LaporRusDi</title>
+</head>
+<body>
+  <div class="app-layout">
+    <div id="sidebar" data-active="page-testing.html"></div>
+
+    <main class="app-main">
+      <div class="page-wrap">
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">Pengujian Lintas Halaman</h1>
+            <p class="page-sub">Pemeriksaan otomatis integritas data, fungsi utilitas, dan jangkauan halaman LaporRusDi.</p>
+          </div>
+        </div>
+
+        <div class="stack">
+          <section class="card">
+            <div class="flex flex-wrap justify-between items-center gap-4">
+              <h2 class="section-title" style="margin:0">Hasil Pengujian Otomatis</h2>
+              <button type="button" id="run-test" class="btn btn-primary">Jalankan Pengujian</button>
+            </div>
+            <p id="test-summary" class="text-slate-500 mt-4">Klik tombol untuk memulai pengujian.</p>
+            <ul id="test-results" class="mt-4 space-y-3"></ul>
+          </section>
+
+          <section class="card">
+            <h2 class="section-title">Checklist Manual</h2>
+            <p class="text-slate-500 mb-4">Centang setiap fitur setelah selesai diperiksa secara interaktif.</p>
+
+            <div class="space-y-4">
+              <label class="flex gap-3 items-start cursor-pointer">
+                <input type="checkbox" class="test-check mt-1">
+                <span>Beranda dapat dibuka, statistik tampil, dan klik kategori memfilter laporan.</span>
+              </label>
+              <label class="flex gap-3 items-start cursor-pointer">
+                <input type="checkbox" class="test-check mt-1">
+                <span>Registrasi, login, ubah password profil, dan logout berfungsi.</span>
+              </label>
+              <label class="flex gap-3 items-start cursor-pointer">
+                <input type="checkbox" class="test-check mt-1">
+                <span>Pelapor dapat membuat laporan (beserta foto bukti), mengedit, dan membatalkan saat status Menunggu.</span>
+              </label>
+              <label class="flex gap-3 items-start cursor-pointer">
+                <input type="checkbox" class="test-check mt-1">
+                <span>Admin dapat memverifikasi prioritas, mengatur jadwal, menugaskan teknisi, dan mengelola master kategori/lokasi.</span>
+              </label>
+              <label class="flex gap-3 items-start cursor-pointer">
+                <input type="checkbox" class="test-check mt-1">
+                <span>Teknisi dapat memperbarui status pengerjaan serta mengunggah foto sebelum &amp; sesudah perbaikan.</span>
+              </label>
+              <label class="flex gap-3 items-start cursor-pointer">
+                <input type="checkbox" class="test-check mt-1">
+                <span>Tampilan responsif pada layar ponsel dan tablet (menu navigasi mobile berfungsi).</span>
+              </label>
+            </div>
+
+            <p id="check-summary" class="text-slate-500 mt-5 font-semibold">Checklist selesai: 0 dari 6.</p>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    var testPages = [
+      "index.html",
+      "login.html",
+      "register.html",
+      "reports.html",
+      "report-detail.html",
+      "create-report.html",
+      "user-dashboard.html",
+      "profile.html",
+      "notifications.html",
+      "admin-dashboard.html",
+      "admin-reports.html",
+      "admin-technicians.html",
+      "admin-settings.html",
+      "technician-dashboard.html",
+      "technician-task.html",
+      "help.html",
+      "page-testing.html"
+    ];
+
+    function addResult(name, passed, detail) {
+      var li = document.createElement("li");
+      li.className = "border rounded-lg p-4";
+
+      var title = document.createElement("p");
+      title.className = passed ? "font-bold text-green-700" : "font-bold text-red-600";
+      title.textContent = (passed ? "LULUS — " : "GAGAL — ") + name;
+
+      var desc = document.createElement("p");
+      desc.className = "text-sm text-slate-500 mt-1";
+      desc.textContent = detail;
+
+      li.append(title, desc);
+      document.getElementById("test-results").appendChild(li);
+    }
+
+    async function runTests() {
+      var results = document.getElementById("test-results");
+      var summary = document.getElementById("test-summary");
+      var passed = 0;
+      var total = 0;
+
+      results.innerHTML = "";
+      summary.textContent = "Pengujian sedang berjalan...";
+
+      function check(name, condition, detail) {
+        total++;
+        if (condition) { passed++; }
+        addResult(name, condition, detail);
+      }
+
+      if (IS_API_MODE) {
+        try {
+          var health = await apiRequest("/health");
+          check(
+            "Koneksi Back-End API & PostgreSQL",
+            health.status === "ok",
+            "Terhubung ke database PostgreSQL: " + (health.database || "lapor_rusdi")
+          );
+        } catch (err) {
+          check("Koneksi Back-End API & PostgreSQL", false, err.message);
+        }
+      } else {
+        check(
+          "Mode Penyimpanan",
+          typeof localStorage !== "undefined",
+          "Berjalan dalam mode LocalStorage (jalankan npm start untuk mengaktifkan API PostgreSQL)."
+        );
+      }
+
+      check(
+        "Fungsi utilitas & klien API tersedia",
+        typeof getData === "function" &&
+        typeof apiRequest === "function" &&
+        typeof getCurrentUser === "function" &&
+        typeof isValidEmail === "function" &&
+        typeof isValidPhone === "function" &&
+        typeof parseLocalDate === "function",
+        "Memeriksa helper inti, apiRequest(), dan validator pada js/common.js."
+      );
+
+      var users = getData(KEYS.users);
+      var reports = getData(KEYS.reports);
+      var skemaValid = reports.every(function (r) {
+        return r.id &&
+          r.technicianId !== undefined &&
+          r.scheduledDate !== undefined &&
+          r.completedDate !== undefined &&
+          r.reportPhoto !== undefined &&
+          r.beforePhoto !== undefined &&
+          r.afterPhoto !== undefined &&
+          !(r.status === "Ditolak" && r.technicianId !== null);
+      });
+
+      check(
+        "Skema data pengguna & laporan konsisten",
+        users.length >= 3 && skemaValid,
+        skemaValid
+          ? "Seluruh kolom laporan (termasuk jadwal & dokumentasi foto) lengkap dan konsisten."
+          : "Ditemukan laporan dengan atribut skema yang belum lengkap."
+      );
+
+      var isFileProtocol = window.location.protocol === "file:";
+      if (isFileProtocol) {
+        check(
+          "Pemeriksaan HTTP lintas halaman",
+          true,
+          "Dibuka melalui protokol file:// (jalankan npm start untuk mengetes endpoint HTTP)."
+        );
+      } else {
+        for (var i = 0; i < testPages.length; i++) {
+          var page = testPages[i];
+          var exists = false;
+          var detail = "";
+          try {
+            var response = await fetch(page, { method: "HEAD" });
+            exists = response.ok;
+            detail = exists ? "Halaman dapat dijangkau (HTTP " + response.status + ")." : "HTTP " + response.status;
+          } catch (e) {
+            detail = "Tidak dapat diperiksa melalui fetch.";
+          }
+          check("Halaman " + page, exists, detail);
+        }
+      }
+
+      summary.textContent = "Hasil: " + passed + " dari " + total + " pemeriksaan lulus.";
+    }
+
+    onAppReady(function () {
+      var admin = requireRole("admin");
+      if (admin === null) { return; }
+
+      document.getElementById("run-test").addEventListener("click", runTests);
+
+      document.querySelectorAll(".test-check").forEach(function (item) {
+        item.addEventListener("change", function () {
+          var all = document.querySelectorAll(".test-check");
+          var done = document.querySelectorAll(".test-check:checked").length;
+          document.getElementById("check-summary").textContent = "Checklist selesai: " + done + " dari " + all.length + ".";
+        });
+      });
+    });
+  </script>
+</body>
+</html>

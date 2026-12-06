@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kelola Laporan - LaporRusDi</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tailwind.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app-layout">
+    <div id="sidebar" data-active="admin-reports.html"></div>
+
+    <main class="app-main">
+      <div class="page-wrap">
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">Kelola Laporan</h1>
+            <p class="page-sub">Verifikasi laporan, atur prioritas &amp; jadwal perbaikan, serta tugaskan teknisi.</p>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <!-- Daftar laporan -->
+          <div class="card">
+            <div class="filter-row">
+              <div>
+                <label class="form-label" for="cari">Cari</label>
+                <input id="cari" class="form-input" placeholder="ID, judul, atau lokasi...">
+              </div>
+              <div>
+                <label class="form-label" for="filter-status">Status</label>
+                <select id="filter-status" class="form-input">
+                  <option value="">Semua status</option>
+                  <option value="Menunggu">Menunggu</option>
+                  <option value="aktif">Diverifikasi &amp; Diproses</option>
+                  <option value="Diverifikasi">Diverifikasi</option>
+                  <option value="Diproses">Diproses</option>
+                  <option value="Selesai">Selesai</option>
+                  <option value="Ditolak">Ditolak</option>
+                </select>
+              </div>
+              <button type="button" id="btn-reset" class="btn btn-light">Reset</button>
+            </div>
+
+            <div class="tbl-wrap">
+              <table class="tbl">
+                <thead>
+                  <tr><th>ID</th><th>Judul</th><th>Prioritas</th><th>Status</th><th>Aksi</th></tr>
+                </thead>
+                <tbody id="tabel-laporan"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Panel kelola -->
+          <div class="stack">
+            <div id="panel-kosong" class="card empty-state">
+              Pilih laporan dari daftar di sebelah kiri untuk mengelolanya.
+            </div>
+
+            <div id="panel-kelola" class="card is-hidden">
+              <p class="muted">Tiket <span id="p-id" class="font-bold"></span> &middot; <span id="p-tanggal"></span></p>
+              <h2 class="section-title" id="p-judul" style="margin-bottom:4px;margin-top:4px"></h2>
+              <p class="muted" style="font-size:14px" id="p-lokasi"></p>
+              <p style="font-size:14px;margin:12px 0;white-space:pre-wrap" id="p-deskripsi"></p>
+              <p class="muted" style="font-size:13px;margin-bottom:12px">
+                Pelapor: <strong id="p-pelapor"></strong> &middot; Kategori: <strong id="p-kategori"></strong>
+              </p>
+
+              <div id="p-foto-wrap" class="photo-preview-box is-hidden" style="margin-bottom:16px">
+                <img id="p-foto" src="" alt="Foto bukti pelapor">
+              </div>
+
+              <form id="form-kelola" novalidate>
+                <div class="grid-2 field">
+                  <div>
+                    <label class="form-label" for="f-status">Status</label>
+                    <select id="f-status" class="form-input">
+                      <option value="Menunggu">Menunggu</option>
+                      <option value="Diverifikasi">Diverifikasi</option>
+                      <option value="Diproses">Diproses</option>
+                      <option value="Selesai">Selesai</option>
+                      <option value="Ditolak">Ditolak</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="form-label" for="f-prioritas">Prioritas</label>
+                    <select id="f-prioritas" class="form-input">
+                      <option value="">Belum ditentukan</option>
+                      <option value="Rendah">Rendah</option>
+                      <option value="Sedang">Sedang</option>
+                      <option value="Tinggi">Tinggi</option>
+                      <option value="Darurat">Darurat</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="grid-2 field">
+                  <div>
+                    <label class="form-label" for="f-teknisi">Teknisi penanggung jawab</label>
+                    <select id="f-teknisi" class="form-input"></select>
+                  </div>
+                  <div>
+                    <label class="form-label" for="f-jadwal">Jadwal perbaikan (opsional)</label>
+                    <input type="date" id="f-jadwal" class="form-input">
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label class="form-label" for="f-catatan">Catatan admin / alasan penolakan</label>
+                  <textarea id="f-catatan" rows="3" class="form-input" placeholder="Instruksi untuk teknisi atau alasan jika laporan ditolak"></textarea>
+                </div>
+
+                <div class="row-actions">
+                  <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
+                  <a id="p-detail" href="#" class="btn btn-light">Lihat Detail</a>
+                  <button type="button" id="btn-hapus-laporan" class="btn btn-danger">Hapus</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    var admin = null;
+    var terpilih = null;
+
+    function ambilLaporan() {
+      var semua = getData(KEYS.reports);
+      var kata = document.getElementById("cari").value.trim().toLowerCase();
+      var status = document.getElementById("filter-status").value;
+      var hasil = [];
+      for (var i = 0; i < semua.length; i++) {
+        var r = semua[i];
+        var teks = (r.id + " " + (r.title || "") + " " + getReportLocation(r)).toLowerCase();
+        if (kata !== "" && teks.indexOf(kata) === -1) { continue; }
+        if (status === "aktif") { if (r.status !== "Diverifikasi" && r.status !== "Diproses") { continue; } }
+        else if (status !== "" && r.status !== status) { continue; }
+        hasil.push(r);
+      }
+      hasil.sort(compareReportNewest);
+      return hasil;
+    }
+
+    function tampilkanTabel() {
+      var daftar = ambilLaporan();
+      var html = "";
+      for (var i = 0; i < daftar.length; i++) {
+        var r = daftar[i];
+        var aktif = terpilih === r.id ? ' style="background:#EFF6FF"' : "";
+        html += '<tr' + aktif + '>' +
+          '<td class="font-semibold">' + escapeHtml(r.id) + '</td>' +
+          '<td>' + escapeHtml(r.title || "-") + '<div class="muted" style="font-size:12px">' + escapeHtml(getReportLocation(r)) + '</div></td>' +
+          '<td>' + priorityBadge(r.priority) + '</td>' +
+          '<td>' + statusBadge(r.status) + '</td>' +
+          '<td><button type="button" class="btn btn-primary btn-sm" style="padding:6px 14px;font-size:13px" data-id="' + escapeHtml(r.id) + '">Kelola</button></td></tr>';
+      }
+      if (html === "") {
+        html = '<tr><td colspan="5"><div class="empty-state">Tidak ada laporan yang cocok.</div></td></tr>';
+      }
+      document.getElementById("tabel-laporan").innerHTML = html;
+    }
+
+    function isiPilihanTeknisi() {
+      var teknisi = getTechnicians();
+      var html = '<option value="">- Belum ditugaskan -</option>';
+      for (var i = 0; i < teknisi.length; i++) {
+        var spes = teknisi[i].specialization ? " (" + teknisi[i].specialization + ")" : "";
+        html += '<option value="' + escapeHtml(teknisi[i].id) + '">' + escapeHtml(teknisi[i].name + spes) + '</option>';
+      }
+      document.getElementById("f-teknisi").innerHTML = html;
+    }
+
+    function sesuaikanKontrolStatus() {
+      var ditolak = document.getElementById("f-status").value === "Ditolak";
+      var selTeknisi = document.getElementById("f-teknisi");
+      var inpJadwal = document.getElementById("f-jadwal");
+      if (ditolak) {
+        selTeknisi.value = "";
+        inpJadwal.value = "";
+      }
+      selTeknisi.disabled = ditolak;
+      inpJadwal.disabled = ditolak;
+    }
+
+    function tutupPanel() {
+      terpilih = null;
+      document.getElementById("panel-kelola").classList.add("is-hidden");
+      document.getElementById("panel-kosong").classList.remove("is-hidden");
+      tampilkanTabel();
+    }
+
+    function bukaPanel(id) {
+      var r = getReportById(id);
+      if (r === null) { tutupPanel(); return; }
+      terpilih = r.id;
+      isiPilihanTeknisi();
+
+      var pelapor = getUserById(r.userId);
+      document.getElementById("panel-kosong").classList.add("is-hidden");
+      document.getElementById("panel-kelola").classList.remove("is-hidden");
+      document.getElementById("p-id").textContent = r.id;
+      document.getElementById("p-tanggal").textContent = formatDateTime(r.date);
+      document.getElementById("p-judul").textContent = r.title || "-";
+      document.getElementById("p-lokasi").textContent = "Lokasi: " + getReportLocation(r);
+      document.getElementById("p-deskripsi").textContent = r.description || "Tidak ada deskripsi.";
+      document.getElementById("p-pelapor").textContent = pelapor !== null ? pelapor.name : (r.reporterName || "-");
+      document.getElementById("p-kategori").textContent = r.category || "-";
+
+      var fotoWrap = document.getElementById("p-foto-wrap");
+      var fotoImg = document.getElementById("p-foto");
+      if (r.reportPhoto) {
+        fotoImg.src = r.reportPhoto;
+        fotoWrap.classList.remove("is-hidden");
+      } else {
+        fotoImg.src = "";
+        fotoWrap.classList.add("is-hidden");
+      }
+
+      document.getElementById("f-status").value = r.status || "Menunggu";
+      document.getElementById("f-prioritas").value = r.priority || "";
+      document.getElementById("f-teknisi").value = r.technicianId || "";
+      document.getElementById("f-jadwal").value = r.scheduledDate || "";
+      document.getElementById("f-catatan").value = r.adminNote || "";
+      document.getElementById("p-detail").href = "report-detail.html?id=" + encodeURIComponent(r.id);
+
+      sesuaikanKontrolStatus();
+      tampilkanTabel();
+    }
+
+    async function simpanPerubahan(e) {
+      e.preventDefault();
+      var r = getReportById(terpilih);
+      if (r === null) { return; }
+
+      var statusBaru = document.getElementById("f-status").value;
+      var prioritas = document.getElementById("f-prioritas").value;
+      var teknisiId = document.getElementById("f-teknisi").value;
+      var jadwal = document.getElementById("f-jadwal").value;
+      var catatan = document.getElementById("f-catatan").value.trim();
+
+      if (statusBaru === "Menunggu" && teknisiId !== "") {
+        statusBaru = "Diverifikasi";
+      }
+
+      if (statusBaru === "Ditolak" && catatan === "") {
+        showToast("Isi alasan penolakan di kolom catatan.", "error");
+        document.getElementById("f-catatan").focus();
+        return;
+      }
+      if ((statusBaru === "Diproses" || statusBaru === "Selesai") && teknisiId === "") {
+        showToast("Tugaskan teknisi sebelum status Diproses atau Selesai.", "error");
+        return;
+      }
+      if ((statusBaru === "Diverifikasi" || statusBaru === "Diproses" || statusBaru === "Selesai") && prioritas === "") {
+        showToast("Tentukan prioritas laporan terlebih dahulu.", "error");
+        document.getElementById("f-prioritas").focus();
+        return;
+      }
+
+      if (IS_API_MODE) {
+        try {
+          var res = await apiRequest("/admin/reports/" + encodeURIComponent(r.id), {
+            method: "PATCH",
+            body: {
+              status: statusBaru,
+              priority: prioritas,
+              technicianId: teknisiId || null,
+              scheduledDate: jadwal || null,
+              adminNote: catatan
+            }
+          });
+          await refreshBootstrap();
+          renderSidebar();
+          showToast(res.message || "Perubahan berhasil disimpan.", "success");
+          bukaPanel(r.id);
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+        return;
+      }
+
+      if (statusBaru === "Ditolak") {
+        if (r.technicianId) {
+          addNotification(r.technicianId, "Tugas dibatalkan", "Tiket " + r.id + " telah ditolak/ditutup oleh Admin.", r.id);
+        }
+        updateReport(r.id, {
+          status: "Ditolak",
+          priority: prioritas,
+          technicianId: null,
+          scheduledDate: null,
+          completedDate: null,
+          adminNote: catatan
+        });
+        if (r.status !== "Ditolak" || catatan !== (r.adminNote || "")) {
+          addStatusHistory(r.id, "Ditolak", catatan, admin.id);
+          addNotification(r.userId, "Laporan ditolak", r.id + " ditolak: " + catatan, r.id);
+        }
+        showToast("Laporan ditandai Ditolak.", "success");
+        bukaPanel(r.id);
+        return;
+      }
+
+      if (teknisiId !== "" && String(teknisiId) !== String(r.technicianId || "")) {
+        assignTechnician(r.id, teknisiId, catatan, admin.id, {
+          targetStatus: statusBaru,
+          priority: prioritas,
+          scheduledDate: jadwal || null
+        });
+        showToast("Penugasan dan perubahan berhasil disimpan.", "success");
+        bukaPanel(r.id);
+        return;
+      }
+
+      if (teknisiId === "" && r.technicianId) {
+        addNotification(r.technicianId, "Penugasan dilepas", "Penugasan tiket " + r.id + " telah dilepas oleh Admin.", r.id);
+        updateReport(r.id, {
+          status: statusBaru,
+          priority: prioritas,
+          technicianId: null,
+          scheduledDate: jadwal || null,
+          completedDate: null,
+          adminNote: catatan
+        });
+        addStatusHistory(r.id, statusBaru, "Penugasan teknisi dilepas oleh Admin." + (catatan ? " " + catatan : ""), admin.id);
+        if (statusBaru !== r.status) {
+          addNotification(r.userId, "Status laporan diperbarui", r.id + " kini berstatus " + statusBaru + ".", r.id);
+        }
+        showToast("Perubahan berhasil disimpan.", "success");
+        bukaPanel(r.id);
+        return;
+      }
+
+      var jadwalLama = r.scheduledDate || "";
+      var tanggalSelesai = statusBaru === "Selesai" ? (r.completedDate || getNowTimestamp()) : null;
+      updateReport(r.id, {
+        status: statusBaru,
+        priority: prioritas,
+        scheduledDate: jadwal || null,
+        completedDate: tanggalSelesai,
+        adminNote: catatan
+      });
+
+      if (statusBaru !== r.status) {
+        var teksRiwayat = catatan !== "" ? catatan : "Status diperbarui oleh Admin.";
+        addStatusHistory(r.id, statusBaru, teksRiwayat, admin.id);
+        addNotification(r.userId, "Status laporan diperbarui", r.id + " kini berstatus " + statusBaru + ".", r.id);
+      } else if (jadwal !== jadwalLama && jadwal !== "") {
+        var pesanJadwal = "Jadwal perbaikan diatur pada " + formatDate(jadwal) + ".";
+        addStatusHistory(r.id, statusBaru, pesanJadwal, admin.id);
+        addNotification(r.userId, "Jadwal perbaikan diperbarui", r.id + ": " + pesanJadwal, r.id);
+        if (r.technicianId) {
+          addNotification(r.technicianId, "Jadwal tugas diperbarui", r.id + ": " + pesanJadwal, r.id);
+        }
+      }
+
+      showToast("Perubahan berhasil disimpan.", "success");
+      bukaPanel(r.id);
+    }
+
+    onAppReady(function () {
+      admin = requireRole("admin");
+      if (admin === null) { return; }
+
+      isiPilihanTeknisi();
+      tampilkanTabel();
+
+      document.getElementById("f-status").addEventListener("change", sesuaikanKontrolStatus);
+      document.getElementById("cari").addEventListener("input", tampilkanTabel);
+      document.getElementById("filter-status").addEventListener("change", tampilkanTabel);
+      document.getElementById("btn-reset").addEventListener("click", function () {
+        document.getElementById("cari").value = "";
+        document.getElementById("filter-status").value = "";
+        tampilkanTabel();
+      });
+      document.getElementById("tabel-laporan").addEventListener("click", function (e) {
+        var tombol = e.target.closest("button[data-id]");
+        if (tombol !== null) { bukaPanel(tombol.getAttribute("data-id")); }
+      });
+      document.getElementById("form-kelola").addEventListener("submit", simpanPerubahan);
+
+      document.getElementById("btn-hapus-laporan").addEventListener("click", function () {
+        if (!terpilih) { return; }
+        var idTarget = terpilih;
+        showConfirm("Hapus laporan " + idTarget + "?", async function () {
+          try {
+            if (await deleteReportAction(idTarget)) {
+              tutupPanel();
+              renderSidebar();
+              showToast("Laporan " + idTarget + " berhasil dihapus.", "success");
+            }
+          } catch (err) {
+            showToast(err.message, "error");
+          }
+        });
+      });
+
+      var statusUrl = getQueryParam("status");
+      if (statusUrl !== null) {
+        document.getElementById("filter-status").value = statusUrl;
+        tampilkanTabel();
+      }
+
+      var idUrl = getQueryParam("id");
+      if (idUrl !== null) { bukaPanel(idUrl); }
+    });
+  </script>
+</body>
+</html>

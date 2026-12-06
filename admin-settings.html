@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tailwind.css">
+  <link rel="stylesheet" href="css/style.css">
+  <title>Pengaturan Admin - LaporRusDi</title>
+</head>
+<body>
+  <div class="app-layout">
+    <div id="sidebar" data-active="admin-settings.html"></div>
+
+    <main class="app-main">
+      <div class="page-wrap" style="max-width:860px">
+        <div class="page-head">
+          <div>
+            <h1 class="page-title">Kategori &amp; Lokasi Kampus</h1>
+            <p class="page-sub">Kelola daftar kategori kerusakan dan titik lokasi fasilitas yang tampil pada formulir pelaporan.</p>
+          </div>
+        </div>
+
+        <div class="stack">
+          <section class="card">
+            <h2 class="section-title">Kategori Kerusakan</h2>
+            <form id="category-form" class="flex flex-wrap gap-3" novalidate>
+              <input id="category-input" class="form-input flex-1" maxlength="50" placeholder="Contoh: Lift, Taman, Proyektor">
+              <button class="btn btn-primary" type="submit">Tambah</button>
+            </form>
+            <ul id="category-list" class="mt-5 space-y-3"></ul>
+          </section>
+
+          <section class="card">
+            <h2 class="section-title">Lokasi Kampus</h2>
+            <form id="location-form" class="flex flex-wrap gap-3" novalidate>
+              <input id="location-input" class="form-input flex-1" maxlength="80" placeholder="Contoh: Gedung C, Lantai 3">
+              <button class="btn btn-primary" type="submit">Tambah</button>
+            </form>
+            <ul id="location-list" class="mt-5 space-y-3"></ul>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    onAppReady(function () {
+      var user = requireRole("admin");
+      if (user === null) { return; }
+
+      var categoryKey = KEYS.categories;
+      var locationKey = storageKey("locations");
+
+      function hitungPemakaian(tipe, nilai) {
+        var reports = getData(KEYS.reports);
+        var jumlah = 0;
+        var target = nilai.toLowerCase();
+        for (var i = 0; i < reports.length; i++) {
+          if (tipe === "kategori" && (reports[i].category || "").toLowerCase() === target) { jumlah++; }
+          if (tipe === "lokasi" && (reports[i].location || "").toLowerCase().indexOf(target) === 0) { jumlah++; }
+        }
+        return jumlah;
+      }
+
+      function drawList(key, elementId, tipe) {
+        var items = getData(key);
+        var list = document.getElementById(elementId);
+        list.innerHTML = "";
+
+        if (items.length === 0) {
+          list.innerHTML = '<li class="text-slate-500 text-sm">Belum ada data.</li>';
+          return;
+        }
+
+        items.forEach(function (item, index) {
+          var dipakai = hitungPemakaian(tipe, item);
+          var li = document.createElement("li");
+          li.className = "flex items-center justify-between gap-3 border rounded-lg p-3";
+
+          var infoBox = document.createElement("div");
+          var span = document.createElement("span");
+          span.className = "font-semibold";
+          span.textContent = item;
+          infoBox.appendChild(span);
+
+          if (dipakai > 0) {
+            var sub = document.createElement("span");
+            sub.className = "muted text-xs";
+            sub.style.marginLeft = "8px";
+            sub.textContent = "(" + dipakai + " laporan)";
+            infoBox.appendChild(sub);
+          }
+
+          var button = document.createElement("button");
+          button.type = "button";
+          button.className = "btn btn-danger btn-sm";
+          button.style.padding = "6px 14px";
+          button.textContent = "Hapus";
+
+          button.addEventListener("click", function () {
+            var currentItems = getData(key);
+            if (currentItems.length <= 1) {
+              showToast("Minimal harus tersisa satu data pada daftar ini.", "error");
+              return;
+            }
+            var peringatan = dipakai > 0
+              ? 'Hapus "' + item + '"? Terdapat ' + dipakai + ' laporan yang memakai data ini.'
+              : 'Hapus "' + item + '" dari daftar?';
+            showConfirm(peringatan, async function () {
+              if (IS_API_MODE) {
+                try {
+                  await apiRequest(tipe === "kategori" ? "/categories" : "/locations", {
+                    method: "DELETE",
+                    body: { name: item }
+                  });
+                  await refreshBootstrap();
+                  drawList(key, elementId, tipe);
+                  showToast("Data berhasil dihapus.", "success");
+                } catch (err) {
+                  showToast(err.message, "error");
+                }
+                return;
+              }
+              var updated = getData(key);
+              updated.splice(index, 1);
+              saveData(key, updated);
+              drawList(key, elementId, tipe);
+              showToast("Data berhasil dihapus.", "success");
+            });
+          });
+
+          li.append(infoBox, button);
+          list.appendChild(li);
+        });
+      }
+
+      async function addItem(key, inputId, listId, tipe) {
+        var input = document.getElementById(inputId);
+        var value = input.value.trim();
+
+        if (!value) {
+          showToast("Nama " + tipe + " tidak boleh kosong.", "error");
+          input.focus();
+          return;
+        }
+
+        var items = getData(key);
+        var exists = items.some(function (item) {
+          return item.toLowerCase() === value.toLowerCase();
+        });
+
+        if (exists) {
+          showToast("Data tersebut sudah ada di dalam daftar.", "error");
+          return;
+        }
+
+        if (IS_API_MODE) {
+          try {
+            await apiRequest(tipe === "kategori" ? "/categories" : "/locations", {
+              method: "POST",
+              body: { name: value }
+            });
+            await refreshBootstrap();
+            input.value = "";
+            drawList(key, listId, tipe);
+            showToast("Data berhasil ditambahkan.", "success");
+          } catch (err) {
+            showToast(err.message, "error");
+          }
+          return;
+        }
+
+        items.push(value);
+        if (!saveData(key, items)) { return; }
+        input.value = "";
+        drawList(key, listId, tipe);
+        showToast("Data berhasil ditambahkan.", "success");
+      }
+
+      document.getElementById("category-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        addItem(categoryKey, "category-input", "category-list", "kategori");
+      });
+
+      document.getElementById("location-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        addItem(locationKey, "location-input", "location-list", "lokasi");
+      });
+
+      drawList(categoryKey, "category-list", "kategori");
+      drawList(locationKey, "location-list", "lokasi");
+    });
+  </script>
+</body>
+</html>

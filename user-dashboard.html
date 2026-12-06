@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Saya - Lapor RusDi</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tailwind.css">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .banner {
+      background: linear-gradient(135deg, var(--navy), var(--blue));
+      color: white;
+      padding: 28px 32px;
+      border-radius: 16px;
+      margin-bottom: 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    .banner h1 { margin: 0 0 6px; font-size: 26px; font-weight: 800; }
+    .banner p { margin: 0; opacity: 0.88; }
+    .tombol-banner {
+      background: white;
+      color: var(--navy);
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-weight: 700;
+      text-decoration: none;
+      transition: transform 0.2s;
+    }
+    .tombol-banner:hover { transform: translateY(-2px); }
+
+    .statistik { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .statistik .card {
+      border-top: 5px solid var(--blue);
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .statistik .card:hover { transform: translateY(-3px); box-shadow: 0 8px 16px rgba(15, 23, 42, 0.12); }
+    .statistik .menunggu { border-top-color: var(--menunggu); }
+    .statistik .diproses { border-top-color: var(--diproses); }
+    .statistik .selesai { border-top-color: var(--selesai); }
+    .angka { font-size: 34px; font-weight: 800; color: var(--navy); line-height: 1.1; }
+    .nama-stat { color: #64748B; font-size: 14px; margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <div class="app-layout">
+    <div id="sidebar" data-active="user-dashboard.html"></div>
+
+    <main class="app-main">
+      <div class="page-wrap">
+        <div class="banner">
+          <div>
+            <h1 id="sapaan">Dashboard</h1>
+            <p>Pantau semua laporan fasilitas yang kamu kirim di sini.</p>
+          </div>
+          <a href="create-report.html" class="tombol-banner">+ Buat Laporan</a>
+        </div>
+
+        <div class="statistik">
+          <div class="card"><div class="angka" id="total">0</div><div class="nama-stat">Total laporan</div></div>
+          <div class="card menunggu"><div class="angka" id="menunggu">0</div><div class="nama-stat">Menunggu verifikasi</div></div>
+          <div class="card diproses"><div class="angka" id="diproses">0</div><div class="nama-stat">Sedang diproses</div></div>
+          <div class="card selesai"><div class="angka" id="selesai">0</div><div class="nama-stat">Selesai diperbaiki</div></div>
+        </div>
+
+        <div class="card">
+          <h2 class="section-title">Laporan Saya</h2>
+          <div class="tbl-wrap">
+            <table class="tbl">
+              <thead>
+                <tr>
+                  <th>ID Tiket</th>
+                  <th>Judul &amp; Lokasi</th>
+                  <th>Kategori</th>
+                  <th>Prioritas</th>
+                  <th>Status</th>
+                  <th>Tanggal</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="isi-tabel"></tbody>
+            </table>
+          </div>
+          <p id="kosong" class="empty-state">Belum ada laporan. Klik "+ Buat Laporan" untuk memulai.</p>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    onAppReady(function () {
+      var user = requireRole("pelapor");
+      if (user === null) { return; }
+
+      function muatDashboard() {
+        var semua = getData(KEYS.reports);
+        var laporanSaya = [];
+        for (var i = 0; i < semua.length; i++) {
+          if (String(semua[i].userId) === String(user.id)) {
+            laporanSaya.push(semua[i]);
+          }
+        }
+        laporanSaya.sort(compareReportNewest);
+
+        var menunggu = 0;
+        var diproses = 0;
+        var selesai = 0;
+        for (var j = 0; j < laporanSaya.length; j++) {
+          if (laporanSaya[j].status === "Menunggu") { menunggu++; }
+          if (laporanSaya[j].status === "Diproses" || laporanSaya[j].status === "Diverifikasi") { diproses++; }
+          if (laporanSaya[j].status === "Selesai") { selesai++; }
+        }
+
+        document.getElementById("total").textContent = laporanSaya.length;
+        document.getElementById("menunggu").textContent = menunggu;
+        document.getElementById("diproses").textContent = diproses;
+        document.getElementById("selesai").textContent = selesai;
+
+        var baris = "";
+        for (var k = 0; k < laporanSaya.length; k++) {
+          var r = laporanSaya[k];
+          var aksiTambahan = "";
+          if (r.status === "Menunggu") {
+            aksiTambahan =
+              ' <a class="link-blue" style="margin-left:8px" href="create-report.html?edit=' + encodeURIComponent(r.id) + '">Edit</a>' +
+              ' <button type="button" class="text-red-600 font-semibold" style="margin-left:8px;cursor:pointer;background:none;border:0" data-hapus="' + escapeHtml(r.id) + '">Batalkan</button>';
+          }
+          baris += "<tr>" +
+            '<td class="font-semibold">' + escapeHtml(r.id) + "</td>" +
+            "<td><div class='font-semibold'>" + escapeHtml(r.title) + "</div><div class='muted' style='font-size:12px'>" + escapeHtml(getReportLocation(r)) + "</div></td>" +
+            "<td><span class='type-chip'>" + escapeHtml(r.category || "Lainnya") + "</span></td>" +
+            "<td>" + priorityBadge(r.priority) + "</td>" +
+            "<td>" + statusBadge(r.status) + "</td>" +
+            "<td>" + formatDate(r.date) + "</td>" +
+            "<td style='white-space:nowrap'><a class='link-blue' href='report-detail.html?id=" + encodeURIComponent(r.id) + "'>Detail</a>" + aksiTambahan + "</td>" +
+            "</tr>";
+        }
+        document.getElementById("isi-tabel").innerHTML = baris;
+        document.getElementById("kosong").style.display = laporanSaya.length > 0 ? "none" : "block";
+      }
+
+      var jam = new Date().getHours();
+      var salam = "Selamat malam";
+      if (jam < 11) { salam = "Selamat pagi"; }
+      else if (jam < 15) { salam = "Selamat siang"; }
+      else if (jam < 18) { salam = "Selamat sore"; }
+      document.getElementById("sapaan").textContent = salam + ", " + user.name + "!";
+
+      document.getElementById("isi-tabel").addEventListener("click", function (e) {
+        var btn = e.target.closest("button[data-hapus]");
+        if (!btn) { return; }
+        var idHapus = btn.getAttribute("data-hapus");
+        showConfirm("Batalkan dan hapus laporan " + idHapus + "?", async function () {
+          try {
+            if (await deleteReportAction(idHapus)) {
+              showToast("Laporan " + idHapus + " berhasil dibatalkan.", "success");
+              muatDashboard();
+              renderSidebar();
+            }
+          } catch (err) {
+            showToast(err.message, "error");
+          }
+        });
+      });
+
+      muatDashboard();
+    });
+  </script>
+</body>
+</html>

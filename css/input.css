@@ -1,0 +1,8 @@
+@import "tailwindcss";
+
+@source "../*.html";
+@source "../js/*.js";
+
+@theme {
+  --container-6xl: 90.5rem;
+}
